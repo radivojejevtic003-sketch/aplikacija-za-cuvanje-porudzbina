@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr-Latn"><head><meta charset="utf-8">
 <title>Moj Fendt centar</title>
-<meta name="claude:search" content="Aplikacija na srpskom za vlasnike Fendt traktora: sve serije od Dieselross do 1000 Vario, poznate mane i kvarovi, kodovi grešaka, delovi sa brojevima i dobavljači sa telefonima. Vodi se servis i popravke po satima i datumu, uz podsetnik i spisak za nabavku. Zelena sa crtežom traktora na koji se dodiruje deo. Tractor service log, maintenance tracker, parts finder.">
+<meta name="claude:search" content="Aplikacija na srpskom za vlasnike Fendt traktora: sve serije od Dieselross do 1000 Vario, poznate mane i kvarovi, kodovi grešaka, delovi sa brojevima i dobavljači sa telefonima. Vodi se servis i popravke po satima i datumu, uz podsetnik, gorivo i spisak za nabavku. Ima vođenu dijagnostiku, pregled polovnog traktora i sezonske liste. Zelena sa crtežom traktora na koji se dodiruje deo. Tractor service log, maintenance tracker, parts finder.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -39,6 +39,8 @@ main{padding-block:28px 72px}main>section{display:grid;gap:18px}
 .due{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px}.due .ps{grid-column:1/-1;height:6px}.late i{background:var(--red)}.soon i{background:var(--amb)}
 code{font:600 16px/1.3 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 summary{cursor:pointer;font-weight:600;min-height:44px;padding-block:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}.tabs [aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}.two{display:flex;gap:6px}.two [aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}.two [data-v=mana][aria-pressed=true]{background:#bf1722;border-color:#bf1722}
+.step{background:var(--card);border-radius:12px;padding:clamp(20px,4vw,36px);display:grid;gap:16px;max-width:780px}.step h2{font-size:clamp(24px,4vw,34px)}.nums{display:flex;flex-wrap:wrap;gap:12px 32px}
 .empty{background:var(--card);border-radius:12px;padding:32px;display:grid;gap:12px;justify-items:start;max-width:640px}
 dialog{border:0;padding:0;width:min(640px,100%);max-width:100%;max-height:100%;margin:auto;background:var(--bg);color:var(--ink);border-radius:14px}dialog::backdrop{background:#000a}
 form{padding:20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}form>*{grid-column:1/-1}form .h{grid-column:auto}
@@ -52,7 +54,7 @@ footer{border-top:1px solid var(--line);padding-block:20px 40px;color:var(--soft
 @media(max-width:600px){.f{grid-template-columns:repeat(2,minmax(0,1fr))}.f>:first-child{grid-column:1/-1}dialog{border-radius:0;width:100%;height:100%}form{padding:16px}.empty{padding:22px}}
 </style></head><body>
 <header><div class="w">
-<nav id="nav" aria-label="Glavni meni"><a href="#pocetna">Početna</a><a href="#servis">Moj servis</a><a href="#modeli">Modeli</a><a href="#kvarovi">Mane i greške</a><a href="#delovi">Delovi</a><a href="#nabavka">Gde kupiti</a></nav>
+<nav id="nav" aria-label="Glavni meni"><a href="#pocetna">Početna</a><a href="#servis">Moj servis</a><a href="#dijagnoza">Dijagnostika</a><a href="#alati">Alati</a><a href="#kvarovi">Mane i greške</a><a href="#delovi">Delovi</a><a href="#nabavka">Gde kupiti</a><a href="#modeli">Modeli</a></nav>
 <div id="hero"><div class="hero"><div><h1>Moj Fendt centar</h1><p>Dodirni deo traktora i vidi šta na njemu najčešće strada, ili ukucaj model, kod greške ili broj dela.</p>
 <input id="q" type="search" placeholder="Na primer 716, 4.1.05, filter ulja" aria-label="Pretraži sve"></div>
 <svg viewBox="20 10 740 425" role="img" aria-label="Crtež zelenog traktora sa strane">
@@ -99,13 +101,17 @@ $('chips').addEventListener('pointerleave',()=>zone('',false));
 $('hero').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){flt.k={q:'',s:b.dataset.s,m:''};location.hash='kvarovi'}});
 
 // čuvanje: baza artefakta na claude.ai, inače ovaj pregledač
-const D={traktori:{},zapisi:{},nabavka:{}},LS='fendt-centar-v1';let db=null,mode='load';
+const D={traktori:{},zapisi:{},nabavka:{},gorivo:{},liste:{}},LS='fendt-centar-v1';let db=null,mode='load';
 const info=t=>{$('info').textContent=t;$('info').hidden=!t};
 const saveLS=()=>{try{localStorage.setItem(LS,JSON.stringify(D))}catch{info('Pregledač ne dozvoljava čuvanje podataka.')}};
 async function put(col,id,o){
   if(mode==='db'){try{await db.doc(col+'/'+id).set(o)}catch(e){toast('Nije sačuvano. Pokušaj ponovo.');return false}}
   else if(mode!=='local'){toast(mode==='load'?'Podaci se još učitavaju.':'Ovde čuvanje nije dostupno.');return false}
   D[col][id]=o;if(mode==='local')saveLS();draw();return true}
+// brzi upis za kvačice: prikaz odmah, čuvanje redom u pozadini
+const pend={},chain={};
+function quick(col,id,o){if(mode!=='db'&&mode!=='local')return put(col,id,o);const k=col+'/'+id;D[col][id]=o;draw();if(mode==='local')return saveLS();
+  pend[k]=(pend[k]||0)+1;chain[k]=(chain[k]||Promise.resolve()).then(()=>db.doc(k).set(o)).catch(()=>toast('Poslednja izmena nije sačuvana. Pokušaj ponovo.')).finally(()=>pend[k]--)}
 async function del(col,id){const o=D[col][id];
   if(mode==='db'){try{await db.doc(col+'/'+id).delete()}catch{return toast('Nije obrisano. Pokušaj ponovo.')}}
   else if(mode!=='local')return;
@@ -116,7 +122,7 @@ async function boot(){
   try{db=await claude.use('db')}catch{}
   if(!db){clearTimeout(t);mode='none';info('Čuvanje nije dostupno u ovom prikazu. Prijavi se na claude.ai; katalog radi i bez toga.');return draw()}
   const got=new Set;
-  for(const c of Object.keys(D))db.collection(c).onSnapshot(s=>{D[c]=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));got.add(c);if(got.size===3&&mode!=='db'){mode='db';clearTimeout(t);info('')}if(mode==='db'&&['pocetna','servis','delovi'].includes(cur()))draw()},()=>{clearTimeout(t);info('Podaci nisu učitani. Osveži stranicu.')});
+  for(const c of Object.keys(D))db.collection(c).onSnapshot(s=>{const n=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));for(const k of Object.keys(pend))if(pend[k]&&k.startsWith(c+'/')){const i=k.slice(c.length+1);if(D[c][i])n[i]=D[c][i]}D[c]=n;got.add(c);if(got.size===Object.keys(D).length&&mode!=='db'){mode='db';clearTimeout(t);info('')}if(mode==='db'&&['pocetna','servis','delovi','alati'].includes(cur()))draw()},()=>{clearTimeout(t);info('Podaci nisu učitani. Osveži stranicu.')});
 }
 let tt;function toast(m,undo){const e=$('toast');e.innerHTML=`<span></span>${undo?'<button>Vrati</button>':'<span></span>'}`;e.firstChild.textContent=m;if(undo)e.lastChild.onclick=()=>{e.hidden=true;undo()};e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,undo?8000:3500)}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -125,7 +131,9 @@ const strip=({id,...o})=>o;
 
 // plan servisa
 const plan=t=>PLAN.map(([id,ime,vh,vm,mh,mm])=>{const p=t.plan?.[id]||(t.tip==='meh'?[mh,mm]:[vh,vm]);return{id,ime,h:p[0],m:p[1]}});
-function due(t){
+const tempo=t=>{const a=[...list('zapisi'),...list('gorivo')].filter(z=>z.t===t.id&&z.sati!=null&&z.datum).sort((x,y)=>x.datum.localeCompare(y.datum));if(a.length<2)return 0;const x=a[0],y=a[a.length-1],d=(dat(y.datum)-dat(x.datum))/864e5;return d>=30&&y.sati>x.sati?(y.sati-x.sati)/d:0};
+const mesec=dana=>{const d=new Date();d.setDate(d.getDate()+dana);return dana>540?'':', '+d.toLocaleDateString('sr-Latn-RS',{month:'long'})};
+function due(t){const brz=tempo(t);
   const z=list('zapisi').filter(z=>z.t===t.id&&z.stavke?.length);
   return plan(t).filter(p=>p.h||p.m).map(p=>{
     const a=z.filter(x=>x.stavke.includes(p.id)).sort((a,b)=>b.datum.localeCompare(a.datum)||(b.sati||0)-(a.sati||0))[0];
@@ -135,7 +143,7 @@ function due(t){
     if(p.m){const d=dat(a.datum),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+p.m);d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));ld=Math.round((d-dat(iso()))/864e5);pc=Math.max(pc,1-ld/(p.m*30.4))}
     const late=(lh!=null&&lh<0)||(ld!=null&&ld<0),soon=(lh!=null&&lh<=Math.min(50,p.h*.2))||(ld!=null&&ld<=30);
     const useH=lh!=null&&(ld==null||lh<0||(ld>=0&&lh/p.h<=ld/(p.m*30.4)));
-    const txt=lh==null&&ld==null?'upiši sate':useH?(lh<0?`kasni ${fmt(-lh)} h`:`još ${fmt(lh)} h`):(ld<0?`kasni ${-ld} dana`:`još ${ld} dana`);
+    const txt=lh==null&&ld==null?'upiši sate':useH?(lh<0?`kasni ${fmt(-lh)} h`:`još ${fmt(lh)} h${brz&&lh>0?mesec(Math.round(lh/brz)):''}`):(ld<0?`kasni ${-ld} dana`:`još ${ld} dana`);
     return{...p,st:late?3:soon?2:1,txt,pc:Math.min(1,Math.max(0,pc))}}).sort((a,b)=>b.st-a.st||b.pc-a.pc)}
 const cls=['s','g','am','r'],tname=t=>t.ime||('Fendt '+(t.model||''));
 
@@ -146,13 +154,14 @@ const kKv=k=>`<article class="c"><p class="${cls[k.tezina]}">${TZ[k.tezina]}<spa
 const kKod=k=>`<li><div><code>${k[0]}</code> <b>${k[2]}</b><p class="s">${k[3]}</p></div><button data-a="kvar" data-n="${esc('Kod '+k[0]+': '+k[2])}">Upiši kvar</button></li>`;
 const kDeo=d=>`<li><div><b>${d.ime}</b>${d.broj?` <code>${d.broj}</code>`:''}<p class="s">${d.za}${d.zamena?'. '+d.zamena:''}</p></div><div class="act"><a class="btn" href="${d.izvor||web('Fendt '+d.ime+' rezervni deo cena')}">${d.izvor?'Otvori prodavca':'Traži na internetu'}</a><button data-a="kupi" data-n="${esc(d.ime)}" data-b="${d.broj||''}">Na spisak</button></div></li>`;
 const kDob=d=>`<article class="c"><p class="s">${d.vrsta}</p><h3>${d.ime}</h3><p>${d.opis}</p>${d.adresa?`<p>${d.adresa}</p>`:''}${(d.tel||[]).map(([n,b])=>`<p>${n}: <a href="tel:${b.replace(/\s/g,'')}"><b>${b}</b></a></p>`).join('')}${d.mejl?`<p><a href="mailto:${d.mejl}">${d.mejl}</a></p>`:''}<div class="act"><a class="btn" href="${d.url}">Otvori sajt</a></div></article>`;
-const kZap=z=>{const t=D.traktori[z.t];return`<li><div><b>${esc(z.opis||z.stavke?.map(i=>PLAN.find(p=>p[0]===i)?.[1]).join(', ')||z.vrsta)}</b><p class="s">${[t&&tname(t),dshow(z.datum),z.sati!=null&&fmt(z.sati)+' h',z.ko,z.cena&&fmt(z.cena)+' '+(z.val||'RSD')].filter(Boolean).map(esc).join(', ')}</p>${z.opis&&z.stavke?.length?`<p class="s">${z.stavke.map(i=>PLAN.find(p=>p[0]===i)?.[1]).join(', ')}</p>`:''}${z.delovi?`<p class="s">Delovi: ${esc(z.delovi)}</p>`:''}</div><div class="act">${z.vrsta==='kvar'?`<button class="go" data-a="reseno" data-id="${z.id}">Rešeno</button>`:''}<button data-a="zap" data-id="${z.id}">Izmeni</button></div></li>`};
+const kZap=z=>{const t=D.traktori[z.t];return`<li><div><b>${esc(z.opis||z.stavke?.map(i=>PLAN.find(p=>p[0]===i)?.[1]).join(', ')||z.vrsta)}</b><p class="s">${[t&&tname(t),dshow(z.datum),z.sati!=null&&fmt(z.sati)+' h',z.ko,z.cena&&fmt(z.cena)+' '+(z.val||'RSD')].filter(Boolean).map(esc).join(', ')}</p>${z.opis&&z.stavke?.length?`<p class="s">${z.stavke.map(i=>PLAN.find(p=>p[0]===i)?.[1]).join(', ')}</p>`:''}${z.delovi?`<p class="s">Delovi: ${esc(z.delovi)}</p>`:''}</div><div class="act">${z.vrsta==='kvar'?`<button class="go" data-a="reseno" data-id="${z.id}">Rešeno</button>`:''}${z.vrsta==='kvar'?`<button data-a="porK" data-id="${z.id}">Poruka majstoru</button>`:''}<button data-a="zap" data-id="${z.id}">Izmeni</button></div></li>`};
 const kTr=t=>{const d=due(t),n=d.filter(x=>x.st);return`<article class="c"><div class="bar"><h3>${esc(tname(t))}</h3><button data-a="trakt" data-id="${t.id}">Izmeni</button></div><p class="s">${[t.ime&&t.model,t.god,t.sasija&&'šasija '+t.sasija].filter(Boolean).map(esc).join(', ')}</p><p><span class="big">${t.sati!=null?fmt(t.sati):'0'}</span> radnih sati</p>${(n.length?n.slice(0,5):[]).map(x=>`<div class="due ${x.st===3?'late':x.st===2?'soon':''}"><span>${x.ime}</span><span class="${cls[x.st]}">${x.txt}</span><div class="ps"><i style="width:${x.pc*100}%"></i></div></div>`).join('')}${d.length>n.length?`<p class="s">Bez upisanog servisa: ${d.filter(x=>!x.st).map(x=>x.ime.toLowerCase()).join(', ')}. Upiši poslednji i podsetnik kreće.</p>`:''}<div class="act"><button class="go" data-a="noviZ" data-id="${t.id}">Upiši servis</button><button data-a="sati" data-id="${t.id}">Sati</button><button data-a="plan" data-id="${t.id}">Intervali</button><button data-a="mane" data-id="${esc(t.serija||'')}">Mane</button></div></article>`};
 const prazno=`<div class="empty"><h2>Dodaj svoj traktor</h2><p>Upiši model i radne sate. Posle prvog upisanog servisa ovde vidiš šta je na redu, šta kasni i koliko si potrošio.</p><button class="go" data-a="noviT">Dodaj traktor</button></div>`;
+const brzo=`<h2>Brza pomoć</h2><div class="grid">${[['Nešto ne radi','Odgovaraj sa da ili ne i dođi do uzroka.','dgS','','Otvori dijagnostiku'],['Gledam polovan traktor','Lista za pregled sa poznatim manama te serije.','alat','polovan','Otvori listu'],['Sezonska priprema','Šta proveriti pre setve, žetve, oranja i zime.','alat','sezona','Otvori listu']].map(([n,o,a,i,b])=>`<article class="c"><h3>${n}</h3><p>${o}</p><div class="act"><button data-a="${a}" data-id="${i}">${b}</button></div></article>`).join('')}</div>`;
 const wait='<p class="s">Učitavam tvoje podatke…</p>';
 
 // prikazi
-const flt={m:{q:'',g:''},k:{q:'',s:'',m:''},d:{q:'',s:''},z:{t:'',v:''}};
+const flt={m:{q:'',g:''},k:{q:'',s:'',m:''},d:{q:'',s:''},z:{t:'',v:''},dg:{id:'',n:0,ne:[]},kod:{q:''},a:{v:'',p:'',t:'',s:''}};
 const nema='<p class="s">Nema rezultata. Probaj kraći pojam.</p>';
 const inS=(k,m)=>!m||k.serije[0]==='*'||k.serije.includes(m);
 const fillers={
@@ -166,24 +175,55 @@ const fillers={
     const y=String(new Date().getFullYear()),sum={};a.filter(z=>z.cena&&z.datum.startsWith(y)).forEach(z=>sum[z.val||'RSD']=(sum[z.val||'RSD']||0)+z.cena);const s=Object.entries(sum).map(([v,n])=>fmt(n)+' '+v).join(' i ');
     return(s?`<p>Potrošeno u ${y}: <b>${s}</b></p>`:'')+(a.length?`<ul class="rows">${a.map(kZap).join('')}</ul>`:'<p class="s">Još nema upisa.</p>')}
 };
+fillers.kod=()=>{const q=flt.kod.q.trim();if(!q)return'';const n=q.replace(/[^0-9a-z]/gi,'').replace(/^0(?=\d)/,'').toUpperCase(),a=n?KODOVI.filter(k=>k[0].replace(/\./g,'').startsWith(n)):[],o=OBLASTI[n[0]];
+  if(a.length)return`<ul class="rows">${a.map(kKod).join('')}</ul>`;
+  return`<div class="c"><h3>Ovaj kod nije u bazi</h3><p>${o?`Prvi broj ${n[0]} na starijim Vario modelima znači: <b>${o[1]}</b>. Zapiši kod, sate i šta je traktor radio kad se pojavio.`:'Zapiši ga tačno kako piše na ekranu, sa satima i onim što je traktor radio.'}</p><div class="act"><button data-a="kvar" data-n="${esc('Kod '+q)}">Upiši kvar</button><a class="btn" href="${esc(web('Fendt fault code '+q))}">Traži na internetu</a>${o?`<button data-a="obl" data-id="${o[0]}">Česti kvarovi</button>`:''}</div></div>`};
 const out=k=>{const o=$('out');if(o)o.innerHTML=fillers[k]()};
 const pages={
   pocetna(){const q=$('q').value.trim();
     if(q){const m=SERIJE.filter(s=>has(q,s.ime,s.modeli,s.motor)),k=KVAROVI.filter(k=>has(q,k.ime,k.znak,k.uzrok,k.resenje)),c=KODOVI.filter(k=>has(q,...k)),d=DELOVI.filter(d=>has(q,d.ime,d.broj||'',d.za,d.zamena||'')),b=DOBAVLJACI.filter(d=>has(q,d.ime,d.opis,d.vrsta));
       return(c.length?`<h2>Kodovi</h2><ul class="rows">${c.map(kKod).join('')}</ul>`:'')+(m.length?`<h2>Modeli</h2><div class="grid">${m.map(kSer).join('')}</div>`:'')+(k.length?`<h2>Mane i greške</h2><div class="grid">${k.map(kKv).join('')}</div>`:'')+(d.length?`<h2>Delovi</h2><ul class="rows">${d.map(kDeo).join('')}</ul>`:'')+(b.length?`<h2>Gde kupiti</h2><div class="grid">${b.map(kDob).join('')}</div>`:'')||nema+`<p><a class="btn" href="${esc(web('Fendt '+q))}">Traži na internetu</a></p>`}
     if(mode==='load')return wait;
-    const t=list('traktori');if(!t.length)return prazno;
+    const t=list('traktori');if(!t.length)return prazno+brzo;
     const o=list('zapisi').filter(z=>z.vrsta==='kvar');
-    return`<div class="bar"><h2>Moji traktori</h2><button data-a="noviZ">Upiši servis ili kvar</button></div><div class="grid fit">${t.map(kTr).join('')}</div>${o.length?`<h2>Otvoreni kvarovi</h2><ul class="rows">${o.map(kZap).join('')}</ul>`:''}`},
+    return`<div class="bar"><h2>Moji traktori</h2><div class="act"><button data-a="noviZ">Upiši servis ili kvar</button><button data-a="gorN">Upiši točenje</button></div></div><div class="grid fit">${t.map(kTr).join('')}</div>${o.length?`<h2>Otvoreni kvarovi</h2><ul class="rows">${o.map(kZap).join('')}</ul>`:''}${brzo}`},
   servis(){if(mode==='load')return wait;const t=list('traktori');if(!t.length)return`<h2>Moj servis</h2>`+prazno;
     if(!D.traktori[flt.z.t])flt.z.t='';
     return`<div class="bar"><h2>Moj servis</h2><div class="act"><button data-a="noviT">Dodaj traktor</button><button data-a="csv">Izvezi tabelu</button><button class="go" data-a="noviZ">Novi upis</button></div></div><div class="grid fit">${t.map(kTr).join('')}</div><h2>Istorija</h2><div class="f" style="grid-template-columns:repeat(2,minmax(0,1fr))"><select data-f="z.t" id="fzt" aria-label="Traktor" style="grid-column:auto">${opt([['','Svi traktori'],...t.map(x=>[x.id,tname(x)])],flt.z.t)}</select><select data-f="z.v" id="fzv" aria-label="Vrsta">${opt([['','Sve vrste'],['servis','Servis'],['popravka','Popravke'],['kvar','Otvoreni kvarovi']],flt.z.v)}</select></div><div id="out">${fillers.z()}</div>`},
   modeli:()=>`<h2>Svi Fendt traktori</h2><div class="f"><input type="search" data-f="m.q" id="fmq" placeholder="Model, na primer 309" aria-label="Traži model" value="${esc(flt.m.q)}"><select data-f="m.g" id="fmg" aria-label="Period" style="grid-column:span 2">${opt([['','Sve serije'],['nova','U ponudi danas'],['vario','Raniji Vario'],['stara','Klasični, pre Varija']],flt.m.g)}</select></div><div id="out">${fillers.m()}</div>`,
   kvarovi:()=>`<h2>Mane i greške</h2><div class="f"><input type="search" data-f="k.q" id="fkq" placeholder="Znak, kvar ili kod, na primer 4.1.05" aria-label="Traži kvar" value="${esc(flt.k.q)}"><select data-f="k.s" id="fks" aria-label="Sklop">${opt([['','Svi sklopovi'],...SISTEMI],flt.k.s)}</select><select data-f="k.m" id="fkm" aria-label="Serija">${opt([['','Sve serije'],...SERIJE.map(s=>[s.id,s.ime])],flt.k.m)}</select></div><div id="out" style="display:grid;gap:18px">${fillers.k()}</div>`,
   delovi(){const n=list('nabavka').sort((a,b)=>(a.st==='stiglo')-(b.st==='stiglo')||b.kad-a.kad);
-    return`<div class="bar"><h2>Delovi</h2><button data-a="kupi" data-n="">Dodaj svoj deo</button></div>${n.length?`<div class="c"><h3>Spisak za nabavku</h3><ul class="rows">${n.map(x=>`<li><div><b>${esc(x.ime)}</b>${x.broj?` <code>${esc(x.broj)}</code>`:''}<p class="s">${[D.traktori[x.t]&&tname(D.traktori[x.t]),x.gde,x.cena&&fmt(x.cena)+' '+(x.val||'RSD')].filter(Boolean).map(esc).join(', ')}</p></div><div class="act"><select data-st="${x.id}" aria-label="Status" style="width:auto">${opt([['treba','Treba kupiti'],['naruceno','Naručeno'],['stiglo','Stiglo']],x.st)}</select><button data-a="kupiE" data-id="${x.id}">Izmeni</button></div></li>`).join('')}</ul></div>`:''}
+    return`<div class="bar"><h2>Delovi</h2><button data-a="kupi" data-n="">Dodaj svoj deo</button></div>${n.length?`<div class="c"><div class="bar"><h3>Spisak za nabavku</h3>${n.some(x=>x.st==='treba')?'<button data-a="porN">Poruka prodavcu</button>':''}</div><ul class="rows">${n.map(x=>`<li><div><b>${esc(x.ime)}</b>${x.broj?` <code>${esc(x.broj)}</code>`:''}<p class="s">${[D.traktori[x.t]&&tname(D.traktori[x.t]),x.gde,x.cena&&fmt(x.cena)+' '+(x.val||'RSD')].filter(Boolean).map(esc).join(', ')}</p></div><div class="act"><select data-st="${x.id}" aria-label="Status" style="width:auto">${opt([['treba','Treba kupiti'],['naruceno','Naručeno'],['stiglo','Stiglo']],x.st)}</select><button data-a="kupiE" data-id="${x.id}">Izmeni</button></div></li>`).join('')}</ul></div>`:''}
     <p class="s">Brojevi su sa sajtova prodavaca. Tačan deo uvek potvrdi po broju šasije, jer se isti model menjao tokom proizvodnje.</p><div class="f"><input type="search" data-f="d.q" id="fdq" placeholder="Naziv ili broj dela" aria-label="Traži deo" value="${esc(flt.d.q)}"><select data-f="d.s" id="fds" aria-label="Sklop" style="grid-column:span 2">${opt([['','Svi sklopovi'],...SISTEMI],flt.d.s)}</select></div><div id="out" style="display:grid;gap:26px">${fillers.d()}</div>`},
+  dijagnoza(){const f=flt.dg,g=DIJAGNOZA.find(x=>x.id===f.id);
+    if(!g)return`<h2>Dijagnostika</h2><div class="step"><label for="kodq"><span class="h3">Kod sa ekrana traktora</span></label><input type="search" id="kodq" data-f="kod.q" placeholder="Na primer 4.1.05" autocomplete="off" value="${esc(flt.kod.q)}"><div id="out">${fillers.kod()}</div></div><h2>Nema koda? Izaberi šta ne radi</h2><p>Idemo redom, od provere koja ne košta ništa do one za koju treba majstor.</p><div class="grid">${DIJAGNOZA.map(x=>`<article class="c"><h3>${x.ime}</h3><p class="s">${x.koraci.length} provera, ${sis[x.sis].toLowerCase()}</p><div class="act"><button data-a="dg" data-id="${x.id}">Kreni</button></div></article>`).join('')}</div><h2>Izmeri multimetrom</h2><p class="s">Uobičajene vrednosti za sistem od 12 V.</p><ul class="rows">${MERENJA.map(m=>`<li><div><b>${m[0]}</b><p class="s">${m[2]}</p></div><b>${m[1]}</b></li>`).join('')}</ul><div class="c"><h3>Kad treba računar</h3><p>Kalibraciju, brisanje zaključanih grešaka i čitanje senzora uživo radi servis zvaničnim AGCO programom. Pre dolaska slikaj ekran sa kodom i nemoj da brišeš greške, jer majstoru trebaju.</p><div class="act"><a class="btn" href="#nabavka">Kontakti servisa</a></div></div>`;
+    const k=g.koraci[f.n],top=`<div class="bar"><h2>${g.ime}</h2><button data-a="dg" data-id="">Drugi problem</button></div>${g.stop?`<p class="r">${g.stop}</p>`:''}`,kraj=`<div class="act"><button class="go" data-a="dgK">Upiši kvar</button><button data-a="dgP">Poruka majstoru</button><button data-a="dgN">Nazad</button></div>`;
+    if(f.da)return top+`<div class="step"><p class="s">Verovatan uzrok</p><h2>${k[1]}</h2>${kraj}</div>`;
+    if(!k)return top+`<div class="step"><h2>Vreme je za majstora</h2><p>Lakše uzroke si isključio. U poruci će pisati šta si već proverio, pa majstor ne počinje od nule.</p>${kraj}</div>`;
+    return top+`<div class="step"><p class="s">Provera ${f.n+1} od ${g.koraci.length}</p><div class="ps"><i style="width:${f.n/g.koraci.length*100}%"></i></div><h2>${k[0]}</h2><div class="act"><button class="go" data-a="dgDa">Da, to je</button><button data-a="dgNe">Ne, dalje</button>${f.n?'<button data-a="dgN">Nazad</button>':''}</div></div>`},
+  alati(){if(mode==='load')return wait;const f=flt.a,v=f.v||'sezona';return`<div class="tabs">${[['sezona','Sezonska priprema'],['polovan','Kupujem polovan'],['gorivo','Gorivo i troškovi']].map(([k,n])=>`<button data-a="alat" data-id="${k}" id="tab_${k}" aria-pressed="${k===v}">${n}</button>`).join('')}</div>${alat[v]()}`},
   nabavka:()=>`<h2>U Srbiji</h2><div class="grid">${DOBAVLJACI.filter(d=>d.srb).map(kDob).join('')}</div><h2>Katalog i inostranstvo</h2><div class="grid">${DOBAVLJACI.filter(d=>!d.srb).map(kDob).join('')}</div><p class="s">Kontakti su prikupljeni sa sajtova firmi i poslovnih imenika u decembru 2026. Pozovi pre puta. Pri naručivanju pripremi model, godinu, broj šasije i broj starog dela.</p>`
+};
+const slug=x=>norm(x).replace(/[^a-z0-9]+/g,'-').slice(0,50);
+const stavkeP=o=>[...PREGLED.map(([k,n,w])=>({k,n,w})),...KVAROVI.filter(k=>k.serije[0]!=='*'&&k.serije!==SVI_VARIO&&k.serije.includes(o.serija)).map(k=>({k:slug(k.ime),n:k.ime,w:k.tezina,z:k.znak}))];
+const ocena=o=>{const a=stavkeP(o),oc=o.ocene||{},m=a.filter(x=>oc[x.k]==='mana'),n=a.filter(x=>oc[x.k]).length,t=m.some(x=>x.w===3);
+  return{a,m,n,c:t?3:m.length?2:n===a.length?1:0,txt:t?'Ozbiljna mana, ne kupuj bez majstora':m.length?`${m.length} ${m.length===1?'mana':'mane'} za spuštanje cene`:n===a.length?'Pregled prošao bez mana':n?'Pregled u toku':'Nije pregledan'}};
+const valute=a=>{const s={};a.filter(z=>z.cena).forEach(z=>s[z.val||'RSD']=(s[z.val||'RSD']||0)+z.cena);return Object.entries(s).map(([v,n])=>fmt(n)+' '+v).join(' i ')};
+const mTr=()=>{const t=list('traktori');if(!D.traktori[flt.a.t])flt.a.t=t[0]?.id||'';return t.length>1?`<div class="tabs">${t.map(x=>`<button data-a="alT" data-id="${x.id}" id="t_${x.id}" aria-pressed="${x.id===flt.a.t}">${esc(tname(x))}</button>`).join('')}</div>`:''};
+const sezId=()=>{const d=new Date(),m=d.getMonth()+1;return flt.a.s||(m<=1||m>=11?'zima':m<=4?'setva':m<=7?'zetva':'oranje')};
+const sezKey=()=>{const d=new Date(),s=sezId();return`sez-${flt.a.t}-${s}-${d.getFullYear()-(s==='zima'&&d.getMonth()<6?1:0)}`};
+const alat={
+  sezona(){if(!list('traktori').length)return prazno;const sel=mTr(),s=SEZONE.find(x=>x.id===sezId()),ok=D.liste[sezKey()]?.ok||{},n=s.stavke.filter((_,i)=>ok[i]).length;
+    return`<div class="bar"><h2>${s.ime}</h2><p><span class="big">${n}</span> od ${s.stavke.length} urađeno</p></div>${sel}<div class="tabs">${SEZONE.map(x=>`<button data-a="alS" data-id="${x.id}" id="z_${x.id}" aria-pressed="${x===s}">${x.ime}</button>`).join('')}</div><div class="ps"><i style="width:${n/s.stavke.length*100}%"></i></div><div class="c">${s.stavke.map((x,i)=>`<label class="ck"><input type="checkbox" id="ok_${i}" data-ok="${i}"${ok[i]?' checked':''}>${x}</label>`).join('')}</div><p class="s">Kvačice se čuvaju za svaki traktor, a sledeće godine lista kreće od početka.</p>`},
+  polovan(){const id=flt.a.p,o=D.liste[id];
+    if(!o){const a=list('liste').filter(x=>x.vrsta==='polovan').sort((x,y)=>y.kad-x.kad);
+      return`<div class="bar"><h2>Kupujem polovan</h2><button class="go" data-a="kandN">Dodaj traktor za pregled</button></div>${a.length?`<div class="grid">${a.map(x=>{const q=ocena(x);return`<article class="c"><h3>${esc(x.ime)}</h3><p class="s">${[x.god,x.sati!=null&&fmt(x.sati)+' h',x.cena&&fmt(x.cena)+' '+x.val,x.tel].filter(Boolean).map(esc).join(', ')}</p><p class="${cls[q.c]}">${q.txt}</p><p class="s">Pregledano ${q.n} od ${q.a.length}</p><div class="act"><button data-a="kandO" data-id="${x.id}">Otvori pregled</button><button data-a="kandE" data-id="${x.id}">Izmeni</button></div></article>`}).join('')}</div>`:'<div class="empty"><p>Ideš da gledaš traktor? Dodaj ga ovde i dobijaš listu za pregled na licu mesta, zajedno sa poznatim manama baš te serije. Više ponuda možeš da uporediš.</p></div>'}`}
+    const q=ocena(o),row=x=>`<li><div><b>${x.n}</b>${x.z?`<p class="s">${x.z}</p>`:''}</div><div class="two">${[['ok','U redu'],['mana','Mana']].map(([v,n])=>`<button data-a="oc" data-k="${x.k}" data-v="${v}" id="${v}_${x.k}" aria-pressed="${o.ocene?.[x.k]===v}">${n}</button>`).join('')}</div></li>`,sp=q.a.filter(x=>x.z);
+    return`<div class="bar"><h2>${esc(o.ime)}</h2><div class="act"><button data-a="kandO" data-id="">Sve ponude</button><button data-a="porP">Izveštaj</button></div></div><p class="${cls[q.c]}">${q.txt}. <span class="s">Pregledano ${q.n} od ${q.a.length}</span></p>${sp.length?`<h2>Poznate mane ove serije</h2><ul class="rows">${sp.map(row).join('')}</ul>`:''}<h2>Opšti pregled</h2><ul class="rows">${q.a.filter(x=>!x.z).map(row).join('')}</ul>`},
+  gorivo(){if(!list('traktori').length)return prazno;const sel=mTr(),t=flt.a.t,g=list('gorivo').filter(x=>x.t===t).sort((a,b)=>b.datum.localeCompare(a.datum)||(b.sati||0)-(a.sati||0)),z=list('zapisi').filter(x=>x.t===t),
+      h=g.filter(x=>x.sati!=null),dh=h.length>1?h[0].sati-h[h.length-1].sati:0,lh=dh>0?g.slice(g.indexOf(h[0]),g.indexOf(h[h.length-1])).reduce((s,x)=>s+x.l,0)/dh:0,
+      god=[...new Set([...g,...z].filter(x=>x.cena).map(x=>x.datum.slice(0,4)))].sort().reverse();
+    return`<div class="bar"><h2>Gorivo i troškovi</h2><button class="go" data-a="gorN">Upiši točenje</button></div>${sel}<div class="nums"><p><span class="big">${lh?fmt(Math.round(lh*10)/10):'–'}</span> litara na sat</p><p><span class="big">${tempo({id:t})?fmt(Math.round(tempo({id:t})*30.4)):'–'}</span> sati mesečno</p></div><p class="s">Prosek važi ako svaki put točiš do vrha. Potrebna su bar dva točenja sa satima.</p>${god.length?`<h2>Po godinama</h2><ul class="rows">${god.map(y=>{const a=x=>x.datum.startsWith(y);return`<li><div><b>${y}</b><p class="s">Servis ${valute(z.filter(a))||'0'}, gorivo ${valute(g.filter(a))||'0'}</p></div><b>${valute([...z,...g].filter(a))}</b></li>`}).join('')}</ul>`:''}${g.length?`<h2>Točenja</h2><ul class="rows">${g.map(x=>`<li><div><b>${fmt(x.l)} l</b><p class="s">${[dshow(x.datum),x.sati!=null&&fmt(x.sati)+' h',x.cena&&fmt(x.cena)+' '+x.val].filter(Boolean).map(esc).join(', ')}</p></div><button data-a="gorE" data-id="${x.id}">Izmeni</button></li>`).join('')}</ul>`:''}`}
 };
 const cur=()=>{const h=location.hash.slice(1);return pages[h]?h:'pocetna'};
 function draw(){const c=cur(),a=document.activeElement,id=view.contains(a)?a.id:'',p=a?.selectionStart;$('hero').hidden=c!=='pocetna';view.innerHTML=pages[c]();
@@ -192,7 +232,7 @@ function draw(){const c=cur(),a=document.activeElement,id=view.contains(a)?a.id:
 addEventListener('hashchange',()=>{draw();scrollTo(0,0);document.querySelector('nav [aria-current]')?.scrollIntoView({block:'nearest',inline:'center'})});
 $('q').addEventListener('input',draw);
 view.addEventListener('input',e=>{const f=e.target.dataset.f;if(f){const[a,b]=f.split('.');flt[a][b]=e.target.value;out(a)}});
-view.addEventListener('change',e=>{const id=e.target.dataset.st;if(id)put('nabavka',id,{...D.nabavka[id],st:e.target.value})});
+view.addEventListener('change',e=>{const k=e.target.dataset.ok;if(k!=null){const i=sezKey(),o=D.liste[i]||{vrsta:'sezona',t:flt.a.t,ok:{}};quick('liste',i,{...o,ok:{...o.ok,[k]:e.target.checked}})}const id=e.target.dataset.st;if(id)put('nabavka',id,{...D.nabavka[id],st:e.target.value})});
 
 // obrasci
 let ed=null;
@@ -207,25 +247,35 @@ const forms={
   zap:(o,id)=>`<h2>${id?'Izmeni upis':'Novi upis'}</h2>${trSel(o.t,'h')}<label class="h">Vrsta<select id="i_vrsta">${opt([['servis','Servis'],['popravka','Popravka'],['kvar','Kvar, nije rešen']],o.vrsta||'servis')}</select></label>${lab('i_datum','Datum',o.datum||iso(),'type="date"','h')}${lab('i_sati','Radni sati',o.sati??'','inputmode="numeric"','h')}<fieldset id="fs"><legend>Urađeno</legend>${PLAN.map(p=>`<label class="ck"><input type="checkbox" id="s_${p[0]}"${o.stavke?.includes(p[0])?' checked':''}>${p[1]}</label>`).join('')}</fieldset><label>Opis<textarea id="i_opis" rows="3" placeholder="Šta je rađeno ili šta ne radi">${esc(o.opis)}</textarea></label>${lab('i_delovi','Ugrađeni delovi',o.delovi)}${lab('i_ko','Ko je radio',o.ko)}${cena(o)}`,
   kup:(o,id)=>`<h2>${id?'Izmeni deo':'Na spisak za nabavku'}</h2>${lab('i_ime','Deo',o.ime)}${lab('i_broj','Broj dela',o.broj,'','h')}<label class="h">Status<select id="i_st">${opt([['treba','Treba kupiti'],['naruceno','Naručeno'],['stiglo','Stiglo']],o.st||'treba')}</select></label><label>Traktor<select id="i_t">${opt([['','Nije određeno'],...list('traktori').map(t=>[t.id,tname(t)])],o.t||'')}</select></label>${lab('i_gde','Gde se kupuje',o.gde,'list="dl"')}<datalist id="dl">${DOBAVLJACI.map(d=>`<option value="${d.ime}">`).join('')}</datalist>${cena(o)}`
 };
-const COL={trakt:'traktori',sati:'traktori',plan:'traktori',zap:'zapisi',kup:'nabavka'};
+forms.gor=(o,id)=>`<h2>${id?'Izmeni točenje':'Točenje goriva'}</h2>${trSel(o.t)}${lab('i_l','Litara',o.l??'','inputmode="decimal"','h')}${lab('i_sati','Radni sati',o.sati??'','inputmode="numeric"','h')}${lab('i_datum','Datum',o.datum||iso(),'type="date"')}${cena(o)}`;
+forms.kand=(o,id)=>`<h2>${id?'Izmeni ponudu':'Traktor za pregled'}</h2>${lab('i_ime','Naziv',o.ime,'placeholder="716 Vario, Subotica"')}<label>Serija<select id="i_serija">${opt(SERIJE.map(s=>[s.id,`${s.ime} (${s.god})`]),o.serija||'700v3')}</select></label>${lab('i_god','Godište',o.god,'inputmode="numeric"','h')}${lab('i_sati','Radni sati',o.sati??'','inputmode="numeric"','h')}${lab('i_tel','Telefon ili link oglasa',o.tel)}${cena({val:'EUR',...o})}`;
+const tekst=(o,t)=>{t=D.traktori[t];const z=t?`Fendt ${String(t.model||'').replace(/^fendt\s*/i,'')}${t.god?', '+t.god+'. god.':''}${t.sasija?', šasija '+t.sasija:''}${t.sati?', '+fmt(t.sati)+' h':''}`:'';return[o.uvod,z&&!o.bezT&&z,...o.red,o.kraj].filter(Boolean).join('\n')};
+const wa=x=>'https://wa.me/?text='+encodeURIComponent(x);
+forms.por=o=>{const x=tekst(o,o.t);return`<h2>${esc(o.naslov)}</h2>${!o.bezT&&list('traktori').length?trSel(o.t):''}<label>Tekst<textarea id="i_txt" rows="11">${esc(x)}</textarea></label><p id="err" class="r" role="alert"></p><div class="act"><button class="go">Kopiraj</button><a class="btn" id="wa" href="${esc(wa(x))}">Otvori WhatsApp</a><button type="button" data-x="zatvori">Zatvori</button></div>`};
+$('form').addEventListener('input',e=>{if(e.target.id==='i_txt')$('wa').href=wa(e.target.value)});
+const COL={gor:'gorivo',kand:'liste',trakt:'traktori',sati:'traktori',plan:'traktori',zap:'zapisi',kup:'nabavka'};
 const fsUp=()=>{if($('fs'))$('fs').hidden=$('i_vrsta').value==='kvar'};
 function open(k,o={},id='',extra){
-  if(mode==='load'||mode==='none')return toast(mode==='load'?'Podaci se još učitavaju.':'Ovde čuvanje nije dostupno.');
-  if(k==='zap'&&!list('traktori').length){toast('Prvo dodaj traktor.');return open('trakt')}
-  ed={k,o,id,extra};$('form').innerHTML=forms[k](o,id)+foot(id&&!['sati','plan'].includes(k));fsUp();if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0}
-$('form').addEventListener('change',e=>{if(e.target.id==='i_vrsta')fsUp();if(e.target.id==='i_t'&&ed.k==='zap'&&!ed.id)$('i_sati').value=D.traktori[e.target.value]?.sati??''});
+  if(k!=='por'&&(mode==='load'||mode==='none'))return toast(mode==='load'?'Podaci se još učitavaju.':'Ovde čuvanje nije dostupno.');
+  if((k==='zap'||k==='gor')&&!list('traktori').length){toast('Prvo dodaj traktor.');return open('trakt')}
+  ed={k,o,id,extra};$('form').innerHTML=forms[k](o,id)+(k==='por'?'':foot(id&&!['sati','plan'].includes(k)));fsUp();if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0}
+$('form').addEventListener('change',e=>{if(e.target.id==='i_vrsta')fsUp();if(e.target.id==='i_t'&&ed.k==='por'){$('i_txt').value=tekst(ed.o,e.target.value);$('wa').href=wa($('i_txt').value)}if(e.target.id==='i_t'&&['zap','gor'].includes(ed.k)&&!ed.id)$('i_sati').value=D.traktori[e.target.value]?.sati??''});
 $('form').addEventListener('click',e=>{const x=e.target.dataset.x;if(x==='zatvori')$('dlg').close();if(x==='obrisi'){$('dlg').close();del(COL[ed.k],ed.id)}});
 const v=i=>$('i_'+i).value.trim();
-$('form').addEventListener('submit',async e=>{e.preventDefault();const{k,id,extra}=ed,bad=m=>{$('err').textContent=m};let o;const base=id?D[COL[k]][id]||ed.o:{};
+$('form').addEventListener('submit',async e=>{e.preventDefault();const{k,id,extra}=ed,bad=m=>{$('err').textContent=m};let o;if(k==='por'){try{await navigator.clipboard.writeText($('i_txt').value);$('dlg').close();toast('Kopirano.')}catch{$('i_txt').select();bad('Kopiranje nije uspelo. Tekst je označen, kopiraj ga ručno.')}return}const base=id?D[COL[k]][id]||ed.o:{};
   for(const i of['sati','cena'])if($('i_'+i)&&v(i)&&num(v(i))===null)return bad((i==='sati'?'Sati':'Cena')+': upiši samo broj.');
   if(k==='trakt'){if(!v('model'))return bad('Upiši model.');const s=v('serija');o={...base,serija:s,tip:ser[s].tip,model:v('model'),god:v('god'),sati:num(v('sati'))??0,ime:v('ime'),sasija:v('sasija')}}
   if(k==='sati'){if(!v('sati'))return bad('Upiši sate.');o={...base,sati:num(v('sati'))}}
   if(k==='plan'){const p={};for(const[i]of PLAN)p[i]=[num($(`p_${i}_h`).value)||0,Math.round(num($(`p_${i}_m`).value)||0)];o={...base,plan:p}}
   if(k==='zap'){const vr=v('vrsta'),st=vr==='kvar'?[]:PLAN.filter(p=>$('s_'+p[0]).checked).map(p=>p[0]);if(!v('datum'))return bad('Izaberi datum.');if(!st.length&&!v('opis'))return bad('Označi šta je urađeno ili napiši opis.');o={t:v('t'),vrsta:vr,datum:v('datum'),sati:num(v('sati')),stavke:st,opis:v('opis'),delovi:v('delovi'),ko:v('ko'),cena:num(v('cena')),val:v('val')}}
   if(k==='kup'){if(!v('ime'))return bad('Upiši naziv dela.');o={ime:v('ime'),broj:v('broj'),st:v('st'),t:v('t'),gde:v('gde'),cena:num(v('cena')),val:v('val'),kad:base.kad||Date.now()}}
-  const b=$('form').querySelector('.go');b.disabled=true;const ok=await put(COL[k],id||uid(),o);b.disabled=false;if(!ok)return bad('Nije sačuvano. Pokušaj ponovo.');
+  if(k==='gor'){if(!num(v('l')))return bad('Upiši koliko litara.');if(!v('datum'))return bad('Izaberi datum.');o={t:v('t'),l:num(v('l')),sati:num(v('sati')),datum:v('datum'),cena:num(v('cena')),val:v('val')}}
+  if(k==='kand'){if(!v('ime'))return bad('Upiši naziv.');o={...base,vrsta:'polovan',ime:v('ime'),serija:v('serija'),god:v('god'),sati:num(v('sati')),tel:v('tel'),cena:num(v('cena')),val:v('val'),kad:base.kad||Date.now(),ocene:base.ocene||{}}}
+  const nid=id||uid();
+  const b=$('form').querySelector('.go');b.disabled=true;const ok=await put(COL[k],nid,o);b.disabled=false;if(!ok)return bad('Nije sačuvano. Pokušaj ponovo.');
   $('dlg').close();toast('Sačuvano.');
-  if(k==='zap'){const t=D.traktori[o.t];if(t&&o.sati!=null&&o.sati>(t.sati||0))put('traktori',o.t,{...t,sati:o.sati})}
+  if(k==='kand'&&!id){flt.a.p=nid;draw();scrollTo(0,0)}
+  if(k==='zap'||k==='gor'){const t=D.traktori[o.t];if(t&&o.sati!=null&&o.sati>(t.sati||0))put('traktori',o.t,{...t,sati:o.sati})}
   if(k==='trakt'&&!id&&cur()!=='pocetna')location.hash='servis'});
 const get=(c,id)=>D[c][id];
 const doA={
@@ -237,7 +287,19 @@ const doA={
   reseno:b=>{const z=get('zapisi',b.dataset.id);open('zap',{...z,vrsta:'popravka',datum:iso(),sati:get('traktori',z.t)?.sati??z.sati},b.dataset.id)},
   kupi:b=>open('kup',{ime:b.dataset.n,broj:b.dataset.b}),kupiE:b=>open('kup',get('nabavka',b.dataset.id),b.dataset.id),
   mane:b=>{flt.k={q:'',s:'',m:b.dataset.id};location.hash='kvarovi';if(cur()==='kvarovi')draw()},
-  async csv(){const c=x=>{x=String(x??'');if(/^[=+\-@]/.test(x))x="'"+x;return'"'+x.replace(/"/g,'""')+'"'},rows=[['Traktor','Datum','Vrsta','Sati','Urađeno','Opis','Delovi','Ko je radio','Cena','Valuta'],...list('zapisi').sort((a,b)=>a.datum.localeCompare(b.datum)).map(z=>[D.traktori[z.t]?tname(D.traktori[z.t]):'',z.datum,z.vrsta,z.sati,(z.stavke||[]).map(i=>PLAN.find(p=>p[0]===i)?.[1]).join(', '),z.opis,z.delovi,z.ko,z.cena,z.val])];
+  obl:b=>{flt.k={q:'',s:b.dataset.id,m:''};location.hash='kvarovi'},
+  dg:b=>{flt.dg={id:b.dataset.id,n:0,ne:[]};draw();scrollTo(0,0)},dgS:()=>{flt.dg={id:'',n:0,ne:[]};location.hash='dijagnoza'},
+  dgDa:()=>{flt.dg.da=true;draw()},dgNe:()=>{flt.dg.n++;draw()},dgN:()=>{const f=flt.dg;if(f.da)f.da=false;else if(f.n)f.n--;draw()},
+  dgK:()=>{const f=flt.dg,g=DIJAGNOZA.find(x=>x.id===f.id),t=list('traktori')[0];open('zap',{t:t?.id,sati:t?.sati,vrsta:'kvar',opis:g.ime+(f.da?'. '+g.koraci[f.n][1]:'. Lakši uzroci isključeni.')})},
+  dgP:()=>{const f=flt.dg,g=DIJAGNOZA.find(x=>x.id===f.id);open('por',{naslov:'Poruka majstoru',t:list('traktori')[0]?.id,uvod:'Dobar dan, treba mi pomoć oko traktora.',red:['Problem: '+g.ime,...(f.da?['Potvrđeno: '+g.koraci[f.n][0].replace(/\?$/,'')]:[]),...(f.n?['Provereno, nije to:',...g.koraci.slice(0,f.n).map(k=>'- '+k[0].replace(/\?$/,''))]:[])],kraj:'Kada možete da pogledate?'})},
+  porK:b=>{const z=get('zapisi',b.dataset.id);open('por',{naslov:'Poruka majstoru',t:z.t,uvod:'Dobar dan, treba mi pomoć oko traktora.',red:['Problem: '+(z.opis||''),'Primećeno: '+dshow(z.datum)],kraj:'Kada možete da pogledate?'})},
+  porN:()=>{const a=list('nabavka').filter(x=>x.st==='treba'),t=a.find(x=>x.t)?.t||list('traktori')[0]?.id,vise=new Set(a.map(x=>x.t).filter(Boolean)).size>1;open('por',{naslov:'Poruka prodavcu',t,uvod:'Dobar dan, trebaju mi delovi za traktor.',red:a.map(x=>'- '+x.ime+(x.broj?', broj '+x.broj:'')+(vise&&D.traktori[x.t]?', za '+tname(D.traktori[x.t]):'')),kraj:'Molim cenu i rok isporuke.'})},
+  porP:()=>{const o=D.liste[flt.a.p],q=ocena(o);open('por',{naslov:'Izveštaj sa pregleda',bezT:1,uvod:o.ime,red:[[ser[o.serija]?.ime,o.god,o.sati!=null&&fmt(o.sati)+' h',o.cena&&fmt(o.cena)+' '+o.val].filter(Boolean).join(', '),q.txt,`Pregledano ${q.n} od ${q.a.length}`,...(q.m.length?['Mane:',...q.m.map(x=>'- '+(x.z?x.n:'Ne prolazi: '+x.n))]:[])]})},
+  alat:b=>{flt.a.v=b.dataset.id;flt.a.p='';if(cur()==='alati')draw();else location.hash='alati'},alT:b=>{flt.a.t=b.dataset.id;draw()},alS:b=>{flt.a.s=b.dataset.id;draw()},
+  kandN:()=>open('kand'),kandE:b=>open('kand',get('liste',b.dataset.id),b.dataset.id),kandO:b=>{flt.a.p=b.dataset.id;draw();scrollTo(0,0)},
+  oc:b=>{const id=flt.a.p,o=D.liste[id],k=b.dataset.k,oc={...o.ocene};oc[k]=oc[k]===b.dataset.v?'':b.dataset.v;quick('liste',id,{...o,ocene:oc})},
+  gorN:()=>{const t=D.traktori[flt.a.t]?flt.a.t:list('traktori')[0]?.id;open('gor',{t,sati:get('traktori',t)?.sati})},gorE:b=>open('gor',get('gorivo',b.dataset.id),b.dataset.id),
+  async csv(){const c=x=>{x=String(x??'');if(/^[=+\-@]/.test(x))x="'"+x;return'"'+x.replace(/"/g,'""')+'"'},rows=[['Traktor','Datum','Vrsta','Sati','Urađeno','Opis','Delovi','Ko je radio','Cena','Valuta'],...[...list('zapisi'),...list('gorivo').map(g=>({...g,vrsta:'gorivo',opis:fmt(g.l)+' l'}))].sort((a,b)=>a.datum.localeCompare(b.datum)).map(z=>[D.traktori[z.t]?tname(D.traktori[z.t]):'',z.datum,z.vrsta,z.sati,(z.stavke||[]).map(i=>PLAN.find(p=>p[0]===i)?.[1]).join(', '),z.opis,z.delovi,z.ko,z.cena,z.val])];
     const blob=new Blob(['\ufeff'+rows.map(r=>r.map(c).join(';')).join('\r\n')],{type:'text/csv'}),filename='fendt-servis.csv';
     if(!window.claude?.use){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();return}
     const d=await claude.use('downloads');if(!d)return toast('Izvoz nije dostupan u ovom prikazu.');try{await d.save({filename,data:blob})}catch{toast('Tabela nije sačuvana.')}}

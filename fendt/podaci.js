@@ -175,3 +175,116 @@ const PLAN = [
   ["mostovi", "Ulje u mostovima", 2000, 24, 1000, 24],
   ["antifriz", "Rashladna tečnost", 2000, 24, 2000, 24]
 ];
+
+// Dijagnoza: provere idu od najjeftinije ka najskupljoj. [provera, šta uraditi ako je to uzrok]
+const DIJAGNOZA = [
+  { id: "nepali", ime: "Neće da upali", sis: "motor", koraci: [
+    ["Svetla su slaba ili anlaser samo klikće?", "Dopuni ili zameni akumulator, očisti kleme i masu na šasiji."],
+    ["Anlaser se uopšte ne čuje, a akumulator je pun?", "Proveri da je ručica u neutralnom i papučica pritisnuta, pa osigurač i relej anlasera."],
+    ["Ima malo goriva ili u odvajaču ima vode?", "Dospi gorivo, ispusti vodu iz odvajača i odzrači sistem."],
+    ["Filter goriva nije menjan preko 500 sati ili je napolju veliki mraz?", "Zameni filtere goriva. Na mrazu koristi zimsko gorivo."],
+    ["Vide se mehurići u cevi ili je spoj vlažan od goriva?", "Pritegni ili zameni cev, zatim odzrači. Motor vuče vazduh."],
+    ["Ne greju grejači ili predgrejač usisa?", "Proveri osigurač, relej i napon na grejaču."] ] },
+  { id: "snaga", ime: "Slabo vuče, gubi snagu", sis: "motor", koraci: [
+    ["Na ekranu je upozorenje za AdBlue ili filter čestica?", "Proveri nivo i kvalitet AdBlue, pokreni regeneraciju i očitaj kod."],
+    ["Filter vazduha je pun prašine?", "Zameni spoljni uložak. Unutrašnji ne izduvavati, samo menjati."],
+    ["Filteri goriva su stari ili ima vode u odvajaču?", "Zameni filtere i ispusti vodu."],
+    ["Čuje se šištanje pod gasom ili je crevo turbine masno?", "Pritegni obujmice ili zameni crevo između turbine, hladnjaka i usisa."],
+    ["Traktor se teško gura i u praznom hodu, a felne se greju?", "Zakočen je. Proveri ručnu kočnicu i kočnice na oba točka."] ] },
+  { id: "greje", ime: "Greje se motor", sis: "motor", stop: "Smanji opterećenje i pusti motor da radi u praznom hodu. Ako temperatura i dalje raste, ugasi ga. Hladnjak ne otvaraj dok je vruć.", koraci: [
+    ["Saće hladnjaka ili mreža su puni pleve i prašine?", "Izduvaj iznutra ka spolja, uključujući hladnjak klime i ulja."],
+    ["Fali rashladne tečnosti kad se ohladi?", "Dospi i nađi gde curi: creva, pumpa, hladnjak."],
+    ["Remen je labav ili ventilator slabo duva?", "Zategni ili zameni remen, proveri viskoznu spojku i njen ležaj."],
+    ["Donje crevo hladnjaka je hladno, a motor vruć?", "Termostat ne otvara. Zameni ga."],
+    ["Ima vode u ulju, belog dima ili pritiska u hladnjaku?", "Ne pali više motor. Sumnja na zaptivku glave ili košuljica, zovi majstora."] ] },
+  { id: "vario", ime: "Vario neće da krene ili trza", sis: "menjac", stop: "Ako je crveno upozorenje ili ulje curi, ugasi motor. Menjač bez ulja strada za nekoliko minuta.", koraci: [
+    ["Curi ulje ispod traktora ili uz šasiju?", "Ne vozi. Proveri cevi menjača duž šasije, pa nivo ulja."],
+    ["Nivo ulja menjača je nizak?", "Dospi propisano ulje i nađi gde nestaje."],
+    ["Napon je slab ili je akumulator star?", "Elektronika menjača traži dobar napon. Dopuni akumulator i proveri alternator."],
+    ["Na ekranu je kod iz grupe 4.1?", "Zapiši ga i pogledaj u kodovima. Često je senzor ili konektor."],
+    ["Trza samo pri polasku i na spojci?", "Potrebna je kalibracija spojke i papučice u servisu."],
+    ["Problem se javlja tek kad se ulje zagreje?", "Proveri starost ulja i usisni filter. Ako su u redu, treba meriti pritisak u servisu."] ] },
+  { id: "podizac", ime: "Podizač ne diže ili tone", sis: "hidraulika", stop: "Ne stavljaj ruke ispod podignute mašine. Spusti je ili osiguraj pre provere.", koraci: [
+    ["Podizač je zaključan na komandi ili ekranu?", "Otključaj ga pomeranjem ručice kroz sve položaje, prema uputstvu."],
+    ["Nivo hidrauličnog ulja je nizak?", "Dospi ulje i proveri spojnice i creva."],
+    ["Filter hidraulike je prekoračio interval?", "Zameni filter i proveri da nema opiljaka."],
+    ["Radi na spoljno dugme, a iz kabine ne?", "Verovatno senzor položaja ili kalibracija. Proveri kabl senzora B030."],
+    ["Tone sa ugašenim motorom?", "Propušta zaptivka cilindra ili spusni ventil."] ] },
+  { id: "kardan", ime: "Kardan se ne uključuje ili staje", sis: "zadnji", stop: "Pre svake provere ugasi motor i izvadi ključ.", koraci: [
+    ["Pritisnut je stop taster na blatobranu ili niko ne sedi u kabini?", "Otpusti taster, sedi i uključi ponovo."],
+    ["Mašina je zaglavljena?", "Skini kardansko vratilo i probaj kardan bez mašine."],
+    ["Kontrolna lampica se ne pali?", "Proveri osigurač, prekidač i elektromagnetni ventil."],
+    ["Pali se, ali staje pod opterećenjem?", "Nizak pritisak ili istrošene lamele. Treba meriti pritisak."] ] },
+  { id: "dim", ime: "Mnogo dimi", sis: "izduv", koraci: [
+    ["Dim je crn?", "Malo vazduha ili previše goriva: filter vazduha, crevo turbine, pa dizne."],
+    ["Dim je plav?", "Motor troši ulje. Prati potrošnju i proveri turbinu, karike i vođice ventila."],
+    ["Dim je beo i mirišljav, a tečnost nestaje?", "Moguće je da voda ulazi u cilindar. Ne opterećuj motor, zovi majstora."],
+    ["Dim je beo samo kad je motor hladan?", "Često normalno na hladnoći. Ako traje, proveri grejače i dizne."] ] },
+  { id: "kocnice", ime: "Slabo koči", sis: "zadnji", stop: "Ne izlazi na put dok ne nađeš uzrok.", koraci: [
+    ["Papučice nisu spojene?", "Spoji levu i desnu papučicu za vožnju putem."],
+    ["Nivo kočione tečnosti je nizak?", "Dospi samo propisanu tečnost. Pogrešna uništava zaptivke. Nađi gde curi."],
+    ["Papučica je mekana ili propada?", "Vazduh u sistemu ili cilindar propušta. Odzrači, pa pregledaj cilindre."],
+    ["Vuče na jednu stranu?", "Uporedi obloge levo i desno i podesi ih."] ] },
+  { id: "struja", ime: "Ekran, svetla ili struja zezaju", sis: "elektrika", koraci: [
+    ["Napon pri radu motora je ispod 13,5 V?", "Proveri remen i alternator."],
+    ["Kleme ili masa su zelene ili labave?", "Očisti i pritegni masu na akumulatoru, šasiji i menjaču."],
+    ["Pregoreo je osigurač?", "Zameni ga istom jačinom. Ako opet pregori, negde je spoj."],
+    ["Problem počinje na rupama ili kad se kabina zaljulja?", "Kabl je prignječen ili konektor labav. Pregledaj snop ispod kabine."],
+    ["Počelo je posle pranja?", "Osuši konektore vazduhom i nanesi kontakt sprej."] ] }  ,{ id: "adblue", ime: "Upozorenje za AdBlue", sis: "izduv", koraci: [
+    ["Nivo AdBlue je nizak?", "Dospi najmanje 10 litara čistog AdBlue po ISO 22241 i sačekaj da ga traktor prepozna."],
+    ["Tečnost je starija od godinu dana ili je sipano nešto drugo?", "Ispusti rezervoar, isperi ga destilovanom vodom i natoči svež AdBlue. Ne pali motor ako je sipano gorivo."],
+    ["Oko dizne ili spojeva ima belih kristala?", "Rastvori ih toplom vodom, očisti diznu i zameni zaptivku."],
+    ["Napolju je mraz, a upozorenje nestane kad se zagreje?", "Tečnost je smrznuta. Ako se ponavlja, proveri grejač rezervoara i vodova."],
+    ["Filter AdBlue pumpe je prekoračio interval?", "Zameni filter, pa obriši grešku dijagnostikom."] ] },
+  { id: "curi", ime: "Curi, a ne znam šta", sis: "hidraulika", stop: "Mlaz pod pritiskom probija kožu. Curenje traži kartonom, nikad rukom.", koraci: [
+    ["Tečnost je vodenasta, obojena i slatkastog mirisa?", "Rashladna tečnost. Proveri creva, pumpu i hladnjak."],
+    ["Miriše na dizel i brzo se razliva?", "Gorivo. Proveri filtere, povratne cevi i spojeve. Dalje od vrućeg izduva."],
+    ["Crno je i curi ispod motora?", "Motorno ulje. Proveri čep, filter, dihtung poklopca ventila i semering radilice."],
+    ["Svetlo ulje, a mokro je oko spojnica ili podizača?", "Hidraulika. Zameni gumice spojnica ili crevo."],
+    ["Svetlo ulje uz šasiju ili ispod menjača?", "Ulje menjača. Kod Varija ne vozi dok se cev ne sredi."],
+    ["Mastan je naplatak iznutra?", "Semering glavčine ili kočioni cilindar. Proveri i kočnice."] ] },
+  { id: "volan", ime: "Težak ili prazan volan", sis: "prednji", stop: "Ne izlazi na put dok se volan ne sredi.", koraci: [
+    ["Nivo ulja hidraulike je nizak?", "Dospi ulje i nađi gde curi."],
+    ["Pritisak u prednjim gumama je nizak ili nejednak?", "Napumpaj po uputstvu za teret koji voziš."],
+    ["Točak se pomera kad ga rukom cimaš levo i desno?", "Zameni krajeve spona i proveri osovinice, pa podesi trap."],
+    ["Volan se vrti, a točkovi stoje?", "Propušta cilindar ili pumpa volana. Treba meriti pritisak u servisu."],
+    ["Vuče u stranu i šeta samo sa navigacijom?", "Kalibriši senzor ugla točka i navigaciju."] ] },
+  { id: "cetvorka", ime: "Prednja vuča ne radi", sis: "prednji", koraci: [
+    ["Isključuje se samo iznad određene brzine ili u okretu?", "To je normalna automatika. Proveri podešavanje na ekranu."],
+    ["Lampica se ne pali kad je uključiš?", "Proveri osigurač, prekidač i konektor ventila."],
+    ["Na ekranu je kod 5.1.33?", "Neispravan ventil prednje vuče. Proveri kabl, pa ventil."],
+    ["Stalno je uključena, čak i kad je isključiš?", "Na mnogim modelima bez struje ostaje uključena. Proveri napajanje ventila."],
+    ["Lampica gori, a prednji točkovi ne vuku?", "Istrošene lamele, kardan ili nizak pritisak. Potreban je servis."] ] },
+  { id: "klima", ime: "Klima ne hladi", sis: "elektrika", koraci: [
+    ["Slabo duva i na najjače?", "Zameni filter kabine i očisti isparivač."],
+    ["Kondenzator ispred hladnjaka je pun pleve?", "Izduvaj ga pažljivo, da ne saviješ saće."],
+    ["Spojka kompresora se ne uključuje?", "Proveri osigurač i pritisak gasa. Bez gasa se kompresor sam ne pali."],
+    ["Hladila je sve slabije iz godine u godinu?", "Fali gasa. Servis klime traži mesto curenja, pa dopunjava."] ] }
+];
+
+// Prvi broj koda pokazuje oblast (prema tabelama starijih Vario modela)
+const OBLASTI = { 1: ["motor", "motor i njegova elektronika"], 4: ["menjac", "menjač"], 5: ["prednji", "prednja vuča i blokada"], 6: ["zadnji", "kardan"], 8: ["hidraulika", "zadnji podizač"] };
+
+const MERENJA = [
+  ["Akumulator, motor ugašen", "12,6 V", "Ispod 12,2 V je poluprazan. Dopuni pre druge dijagnostike."],
+  ["Akumulator dok anlaser vrti", "preko 9,6 V", "Ako padne niže, akumulator je slab ili je loša masa."],
+  ["Punjenje, motor radi", "13,8 do 14,4 V", "Manje: remen ili alternator. Preko 15 V: regulator."],
+  ["Pad napona na masi", "ispod 0,2 V", "Meri od minusa akumulatora do motora dok anlaser vrti."],
+  ["Napajanje senzora podizača (B030)", "9,5 V", "Prema tabeli za starije Vario modele. Bez napona proveri kabl i osigurač."]
+];
+
+// Pregled polovnog: [oznaka, šta proveriti, težina ako je mana]
+const PREGLED = [
+  ["papiri", "Broj šasije na tablici i u papirima je isti", 3], ["servisna", "Ima servisnu istoriju ili račune", 2], ["sati", "Sati odgovaraju istrošenosti papučica, volana i sedišta", 2],
+  ["hladan", "Motor je hladan kad stigneš i pali iz prve", 2], ["dim", "Nema plavog ni stalnog belog dima", 3], ["odusak", "Iz oduška motora ne izlazi jak pritisak", 3], ["voda", "Nema ulja u vodi ni vode u ulju", 3],
+  ["curenje", "Suvo ispod motora, menjača i mostova", 2], ["voznja", "Vuče ravnomerno hladan i zagrejan, najmanje 30 minuta vožnje", 3], ["sve", "Radi svaka brzina ili ceo Vario opseg, napred i nazad", 3],
+  ["cetiri", "Prednja vuča i blokada se uključuju i isključuju", 2], ["kocnice", "Koči ravno, bez propadanja papučice", 2], ["podizac", "Podizač drži teret i ne tone", 2], ["kardan", "Kardan radi u svim brzinama pod opterećenjem", 2],
+  ["spone", "Nema zazora u sponama i prednjem mostu", 2], ["gume", "Gume su iste, bez pukotina i sa dovoljno šare", 1], ["ekran", "Ekran bez grešaka, sve komande i klima rade", 2], ["rdja", "Nema varenja ni pukotina na šasiji i nosačima", 3]
+];
+
+const SEZONE = [
+  { id: "setva", ime: "Pre prolećne setve", stavke: ["Napuni i izmeri akumulator", "Proveri sva ulja i rashladnu tečnost", "Podmaži sve tačke", "Pregledaj gume i podesi pritisak za polje", "Ispusti vodu iz odvajača goriva", "Proveri spojnice i creva", "Probaj navigaciju i monitor", "Proveri klimu i filter kabine"] },
+  { id: "zetva", ime: "Pre žetve i baliranja", stavke: ["Izduvaj sve hladnjake i mreže", "Proveri filter vazduha", "Proveri remen i ventilator", "Isprobaj kardan i zaštitu vratila", "Stavi ispravan aparat za gašenje u kabinu", "Očisti plevu oko izduva i motora", "Proveri kočnice i svetla prikolice"] },
+  { id: "oranje", ime: "Pre jesenjeg oranja", stavke: ["Proveri ulje menjača i mostova", "Proveri zazor spona i osovinice mosta", "Proveri podizač i osigurače poluga", "Podesi pritisak u gumama i tegove", "Proveri nivo hidraulike", "Proveri radna svetla", "Podmaži prednji most"] },
+  { id: "zima", ime: "Pre zime i parkiranja", stavke: ["Izmeri tačku smrzavanja antifriza", "Natoči zimsko gorivo i napuni rezervoar", "Ispusti vodu iz odvajača i vazdušnih boca", "Operi i osuši traktor, pa podmaži", "Skini masu ili priključi punjač", "Zatvori izduv i usis od miševa", "Proveri AdBlue; mrzne na oko -11 °C", "Spusti podizač i rastereti hidrauliku"] }
+];
