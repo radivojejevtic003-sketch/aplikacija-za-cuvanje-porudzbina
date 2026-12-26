@@ -1,0 +1,49 @@
+<!-- Spelta Jevtić: obaveštenje o godišnjem odmoru. Prikazuje se od 26.12.2026. do 10.1.2027, pa se samo gasi. Proba van tih dana: dodati ?odmor=proba na adresu sajta. -->
+<script>
+(function () {
+  var OD = Date.parse('2026-12-26T00:00:00+01:00');
+  var DO = Date.parse('2027-01-11T00:00:00+01:00');
+  var KLJUC = 'spelta-odmor-2026';
+  var SLIKE = 'https://speltajevtic.rs/wp-content/uploads/';
+  var sada = Date.now();
+  var proba = location.search.indexOf('odmor=proba') !== -1;
+  function skloni() { try { sessionStorage.setItem(KLJUC, '1'); } catch (e) {} }
+  function sklonjeno() { try { return sessionStorage.getItem(KLJUC) === '1'; } catch (e) { return false; } }
+  if (!proba) { if (OD > sada) return; if (sada >= DO) return; if (sklonjeno()) return; }
+  function prikazi() {
+    if (document.getElementById('spelta-odmor')) return;
+    var okvir = document.createElement('div');
+    okvir.id = 'spelta-odmor';
+    document.body.appendChild(okvir);
+    var s = okvir.attachShadow({ mode: 'open' });
+    s.innerHTML = '<style>' +
+      'dialog{box-sizing:border-box;border:0;margin:auto;padding:0;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;border-radius:16px;background:#F8F5F0;color:#2A2822;font:16px/1.55 OpenSans,"Noto Sans",system-ui,sans-serif;text-align:center;box-shadow:0 24px 70px rgba(42,40,34,.35);outline:0}' +
+      'dialog::backdrop{background:rgba(42,40,34,.55)}' +
+      '@media(prefers-reduced-motion:no-preference){dialog{animation:u .35s ease-out}@keyframes u{from{opacity:0;transform:translateY(14px)}}}' +
+      '.t{padding:26px 24px 28px}' +
+      '.logo{display:block;width:118px;height:auto;margin:0 auto}' +
+      '.x{position:absolute;top:8px;right:8px;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:#2A2822;cursor:pointer;display:grid;place-items:center}' +
+      '.x:hover{background:#EBE2D5}button:focus-visible{outline:2px solid #2A2822;outline-offset:2px}' +
+      'h2{margin:16px 0 18px;font:400 clamp(34px,10vw,42px)/1.05 "DM Serif Display",Georgia,serif}' +
+      '.d{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-block:1px solid #DCCDB8;padding:14px 0}.d div+div{border-left:1px solid #DCCDB8}' +
+      '.d span{display:block;font-size:14px;color:#6E5231}.d b{display:block;font:400 clamp(22px,6.6vw,27px)/1.25 "DM Serif Display",Georgia,serif;white-space:nowrap}' +
+      'p{margin:16px 0 20px}' +
+      '.ok{min-height:46px;padding:10px 38px;border:0;border-radius:30px;background:#BDD172;color:#2A2822;font:inherit;letter-spacing:.06em;cursor:pointer}.ok:hover{background:#BEA07A}' +
+      '.f{display:block;width:100%;height:clamp(120px,28vh,230px);object-fit:cover}' +
+      '</style>' +
+      '<dialog tabindex="-1" autofocus aria-labelledby="n"><div class="t"><button class="x" type="button" aria-label="Zatvori obaveštenje"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' +
+      '<img class="logo" src="' + SLIKE + '2026/09/logo-spelta-jevtic_01-300x227.png" width="300" height="227" alt="Spelta Jevtić">' +
+      '<h2 id="n">Godišnji odmor</h2>' +
+      '<div class="d"><div><span>Na odmoru smo od</span><b>26.12.2026.</b></div><div><span>Ponovo radimo</span><b>11.1.2027.</b></div></div>' +
+      '<p>Hvala Vam na poverenju.<br>Vidimo se uskoro!</p><button class="ok" type="button">U redu</button></div>' +
+      '<img class="f" src="' + SLIKE + '2026/10/hleb-od-speltinog-brasna-01-1-768x432.webp" alt=""></dialog>';
+    s.querySelectorAll('img').forEach(function (i) { i.addEventListener('error', function () { i.remove(); }); });
+    var d = s.querySelector('dialog');
+    d.addEventListener('close', function () { if (!proba) skloni(); okvir.remove(); });
+    s.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { d.close(); }); });
+    d.addEventListener('click', function (e) { if (e.target !== d) return; var r = d.getBoundingClientRect(); var unutra = !(r.left > e.clientX || e.clientX > r.right || r.top > e.clientY || e.clientY > r.bottom); if (!unutra) d.close(); });
+    if (d.showModal) { d.showModal(); d.focus(); d.scrollTop = 0; } else okvir.remove();
+  }
+  if (document.body) prikazi(); else document.addEventListener('DOMContentLoaded', prikazi);
+})();
+</script>
